@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Дракон-Шумомер</title>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg1:#080012;--gold:#ffd700;
+  --green:#22c55e;--yellow:#f59e0b;--red:#ef4444;
+  --text:#f0e4ff;--panel:rgba(255,255,255,.07);--border:rgba(255,255,255,.13);
+}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:'Nunito',sans-serif;
+  background:radial-gradient(ellipse at 50% -10%,#2a0a5a 0%,var(--bg1) 65%);
+  color:var(--text);
+  display:flex;flex-direction:column;align-items:center;
+}
+
+/* Звёзды */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1.5px 1.5px at 7% 10%,#fff,transparent),
+    radial-gradient(1px 1px at 19% 4%,rgba(255,255,255,.7),transparent),
+    radial-gradient(2px 2px at 36% 19%,rgba(255,255,255,.9),transparent),
+    radial-gradient(1px 1px at 53% 7%,rgba(255,255,255,.6),transparent),
+    radial-gradient(1.5px 1.5px at 71% 15%,rgba(255,255,255,.8),transparent),
+    radial-gradient(1px 1px at 87% 5%,rgba(255,255,255,.5),transparent),
+    radial-gradient(1px 1px at 14% 42%,rgba(255,255,255,.3),transparent),
+    radial-gradient(1.5px 1.5px at 81% 50%,rgba(255,255,255,.5),transparent),
+    radial-gradient(1px 1px at 44% 35%,rgba(255,255,255,.3),transparent),
+    radial-gradient(1px 1px at 62% 28%,rgba(255,255,255,.4),transparent);
+}
+
+/* Огненное зарево снизу когда дракон проснулся */
+#fireGlow{
+  position:fixed;bottom:0;left:0;right:0;height:40%;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse at 50% 100%,rgba(255,60,0,.35) 0%,transparent 70%);
+  opacity:0;transition:opacity .6s;
+}
+body.danger #fireGlow{opacity:1}
+
+#app{
+  position:relative;z-index:1;
+  width:100%;max-width:700px;
+  height:100dvh;height:100vh;
+  display:flex;flex-direction:column;
+}
+
+/* HEADER */
+header{
+  flex-shrink:0;height:52px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;
+}
+.logo{
+  font-family:'Luckiest Guy',cursive;
+  font-size:clamp(18px,4vw,26px);color:var(--gold);
+  text-shadow:0 0 18px rgba(255,215,0,.5),2px 2px 0 #6a3800;letter-spacing:1px;
+}
+.icon-btn{
+  width:40px;height:40px;border-radius:50%;
+  background:var(--panel);border:1.5px solid var(--border);
+  color:var(--text);font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .2s,opacity .2s;flex-shrink:0;
+}
+.icon-btn:hover{transform:scale(1.15)}
+.icon-btn.muted{opacity:.35}
+
+/* METER */
+.meter-panel{
+  flex-shrink:0;padding:0 16px;height:76px;
+  display:flex;flex-direction:column;justify-content:center;gap:5px;
+}
+.meter-label{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.5;text-align:center}
+.bar-wrap{position:relative;height:32px}
+.bar-track{
+  width:100%;height:32px;border-radius:16px;overflow:hidden;
+  background:linear-gradient(to right,var(--green) 0% 42%,var(--yellow) 42% 66%,var(--red) 66% 100%);
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.5);position:relative;
+}
+.bar-track::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(to right,transparent 0,transparent 9.5%,rgba(0,0,0,.25) 9.5%,rgba(0,0,0,.25) 10%);
+}
+/* Затемняющий оверлей поверх шкалы — срабатывает когда тихо */
+#barDim{
+  position:absolute;inset:0;border-radius:16px;
+  background:rgba(0,0,0,.55);transition:opacity .4s;pointer-events:none;z-index:3;
+}
+#indicator{
+  position:absolute;top:50%;width:40px;height:40px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff9090,#bb0000);
+  border:3px solid #fff;
+  box-shadow:0 0 16px rgba(255,80,80,.9),0 3px 8px rgba(0,0,0,.6);
+  transform:translate(-50%,-50%);left:20px;
+  transition:left .08s ease-out;z-index:5;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);
+}
+.zone-labels{display:flex;justify-content:space-between;font-size:10px;font-weight:700;opacity:.6;padding:0 2px}
+.zone-labels span:nth-child(1){color:var(--green)}
+.zone-labels span:nth-child(2){color:var(--yellow)}
+.zone-labels span:nth-child(3){color:var(--red)}
+
+/* SLEEP BAR */
+.sleep-bar-wrap{
+  flex-shrink:0;padding:0 16px 8px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.sleep-bar-header{display:flex;justify-content:space-between;align-items:center}
+.sleep-bar-label{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.55}
+#sleepBarPercent{font-size:11px;font-weight:900;color:var(--green);transition:color .3s}
+.sleep-bar-track{
+  width:100%;height:12px;background:rgba(255,255,255,.08);
+  border-radius:6px;overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.5);
+}
+#sleepBarFill{
+  height:100%;width:100%;border-radius:6px;background:var(--green);
+  transition:width .3s ease-out,background .4s;
+  box-shadow:0 0 10px var(--green);
+}
+@keyframes fillPulse{0%,100%{opacity:1}50%{opacity:.4}}
+#sleepBarFill.critical{animation:fillPulse .35s ease-in-out infinite}
+
+/* SCENE */
+.scene{
+  flex:1;min-height:0;position:relative;
+  display:flex;flex-direction:column;align-items:center;overflow:hidden;padding:2px 0;
+}
+
+/* STATUS */
+#statusMsg{
+  flex-shrink:0;font-family:'Luckiest Guy',cursive;
+  font-size:clamp(13px,3.2vw,20px);color:var(--gold);
+  text-shadow:0 0 14px rgba(255,215,0,.4),2px 2px 0 #5a3200;
+  text-align:center;letter-spacing:.5px;padding:2px 12px;transition:color .3s;
+}
+#statusMsg.danger{color:#ff4422;text-shadow:0 0 22px rgba(255,50,0,.8),2px 2px 0 #700}
+#statusMsg.warn{color:#f59e0b;text-shadow:0 0 14px rgba(245,158,11,.6),2px 2px 0 #5a3800}
+
+/* DRAGON */
+#dragonWrap{
+  flex:1;min-height:0;width:100%;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+#dragonImg{
+  max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;
+  filter:drop-shadow(0 12px 32px rgba(0,0,0,.8));
+  transition:filter .4s;
+}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+#dragonImg.sleeping{animation:breathe 4s ease-in-out infinite}
+
+@keyframes shake{
+  0%,100%{transform:translate(0,0) rotate(0deg)}
+  8%{transform:translate(-12px,-6px) rotate(-4deg)}
+  20%{transform:translate(12px,6px) rotate(4deg)}
+  34%{transform:translate(-9px,-3px) rotate(-3deg)}
+  48%{transform:translate(10px,5px) rotate(3deg)}
+  62%{transform:translate(-6px,-2px) rotate(-2deg)}
+  76%{transform:translate(6px,2px) rotate(2deg)}
+  90%{transform:translate(-2px,-1px) rotate(-1deg)}
+}
+#dragonImg.shaking{animation:shake .6s ease-in-out !important}
+
+@keyframes angryPulse{
+  0%,100%{filter:drop-shadow(0 12px 32px rgba(0,0,0,.8)) brightness(1) drop-shadow(0 0 8px rgba(255,40,0,.3))}
+  50%{filter:drop-shadow(0 12px 32px rgba(0,0,0,.8)) brightness(1.25) drop-shadow(0 0 30px rgba(255,40,0,.85))}
+}
+#dragonImg.awake{animation:angryPulse 1s ease-in-out infinite}
+
+/* danger: только зарево и дракон пульсируют, фон стабильный */
+
+/* CONTROLS */
+.controls{
+  flex-shrink:0;height:60px;
+  display:flex;align-items:center;gap:10px;
+  padding:0 12px;background:rgba(0,0,0,.35);
+  border-top:1.5px solid var(--border);backdrop-filter:blur(12px);
+}
+#btnStart{
+  font-family:'Luckiest Guy',cursive;font-size:14px;letter-spacing:1px;
+  background:linear-gradient(135deg,#5a1ee0,#9333ea);
+  border:none;border-radius:24px;color:#fff;padding:8px 18px;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+  box-shadow:0 3px 16px rgba(120,40,220,.6);transition:transform .15s;
+}
+#btnStart:hover{transform:translateY(-2px)}
+#btnStart.active{background:linear-gradient(135deg,#b91c1c,#ea580c);box-shadow:0 3px 16px rgba(185,28,28,.6)}
+.sens-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.sens-wrap label{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.55;white-space:nowrap;flex-shrink:0}
+#sliderSens{
+  flex:1;min-width:0;-webkit-appearance:none;appearance:none;
+  height:5px;border-radius:3px;outline:none;cursor:pointer;
+  background:linear-gradient(to right,#a855f7 var(--v,50%),rgba(255,255,255,.15) var(--v,50%));
+}
+
+/* SETTINGS PANEL */
+#settingsPanel{
+  position:absolute;top:52px;right:12px;z-index:50;
+  background:rgba(12,4,32,.97);border:1.5px solid rgba(168,85,247,.35);
+  border-radius:14px;padding:16px 18px;width:230px;
+  display:none;flex-direction:column;gap:14px;
+  box-shadow:0 8px 32px rgba(0,0,0,.7);backdrop-filter:blur(16px);
+}
+#settingsPanel.open{display:flex}
+.sett-title{font-family:'Luckiest Guy',cursive;font-size:13px;letter-spacing:1px;
+  color:var(--gold);text-align:center;margin-bottom:2px;}
+.sett-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sett-row label{font-size:11px;font-weight:700;opacity:.7;white-space:nowrap}
+.sett-val{font-size:11px;font-weight:900;color:var(--gold);min-width:30px;text-align:right}
+/* toggle switch */
+.toggle-wrap{display:flex;align-items:center;gap:8px}
+.toggle{position:relative;width:40px;height:22px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-track{
+  position:absolute;inset:0;border-radius:11px;
+  background:rgba(255,255,255,.15);transition:background .25s;
+}
+.toggle input:checked ~ .toggle-track{background:#a855f7}
+.toggle-thumb{
+  position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.4);
+  transition:transform .25s;
+}
+.toggle input:checked ~ .toggle-thumb{transform:translateX(18px)}
+/* sliders inside settings */
+.sett-slider{
+  flex:1;-webkit-appearance:none;appearance:none;
+  height:5px;border-radius:3px;outline:none;cursor:pointer;
+}
+#sWarnVol{background:linear-gradient(to right,#f59e0b var(--sw,60%),rgba(255,255,255,.15) var(--sw,60%))}
+#sWarnVol::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #f59e0b;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+#sRoarVol{background:linear-gradient(to right,#ef4444 var(--sr,80%),rgba(255,255,255,.15) var(--sr,80%))}
+#sRoarVol::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #ef4444;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+
+/* OVERLAY */
+#overlay{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(5,0,15,.95);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity .6s;
+}
+#overlay.gone{opacity:0;pointer-events:none}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.ov-dragon{width:min(200px,50vw);height:auto;animation:floatY 3.5s ease-in-out infinite;filter:drop-shadow(0 8px 28px rgba(0,0,0,.7))}
+.ov-title{font-family:'Luckiest Guy',cursive;font-size:clamp(26px,6.5vw,50px);color:var(--gold);text-shadow:0 0 30px rgba(255,215,0,.5),3px 3px 0 #5a3200;text-align:center;line-height:1.1}
+.ov-sub{font-size:clamp(13px,3vw,15px);opacity:.65;text-align:center;max-width:320px;line-height:1.6}
+#btnActivate{
+  font-family:'Luckiest Guy',cursive;font-size:20px;letter-spacing:2px;
+  background:linear-gradient(135deg,var(--gold),#ff9900);border:none;border-radius:50px;
+  color:#3a1800;padding:14px 44px;cursor:pointer;
+  box-shadow:0 6px 28px rgba(255,165,0,.55);transition:transform .15s;
+}
+#btnActivate:hover{transform:translateY(-3px) scale(1.04)}
+</style>
+</head>
+<body>
+
+<div id="fireGlow"></div>
+
+<div id="overlay">
+  <img class="ov-dragon" src="default.png" alt="Dragon" onerror="this.style.display='none'"/>
+  <div class="ov-title">Дракон-Шумомер</div>
+  <div class="ov-sub">Следи за тишиной в классе!<br/>Нашумишь — дракон проснётся.</div>
+  <button id="btnActivate">Включить</button>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">Дракон-Шумомер</div>
+    <button id="btnSettings" class="icon-btn">⚙</button>
+  </header>
+
+  <div class="meter-panel">
+    <div class="meter-label">Уровень шума в классе</div>
+    <div class="bar-wrap">
+      <div class="bar-track"></div>
+      <div id="barDim"></div>
+      <div id="indicator">0</div>
+    </div>
+    <div class="zone-labels">
+      <span>Тихо</span>
+      <span>Шумновато</span>
+      <span>Очень громко!</span>
+    </div>
+  </div>
+
+  <div class="sleep-bar-wrap">
+    <div class="sleep-bar-header">
+      <span class="sleep-bar-label">Сон дракона</span>
+      <span id="sleepBarPercent">100%</span>
+    </div>
+    <div class="sleep-bar-track">
+      <div id="sleepBarFill"></div>
+    </div>
+  </div>
+
+  <div class="scene">
+    <div id="statusMsg">Дракон спит — всё тихо!</div>
+    <div id="dragonWrap">
+      <img id="dragonImg" class="sleeping" src="default.png" alt="Dragon" onerror="this.style.display='none'"/>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="btnStart">Старт</button>
+    <div class="sens-wrap">
+      <label>Чувствительность</label>
+      <input type="range" id="sliderSens" min="1" max="10" value="5"/>
+    </div>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div id="settingsPanel">
+    <div class="sett-title">⚙ Настройки</div>
+    <div class="sett-row">
+      <label>🔊 Звук</label>
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="toggleSound" checked/>
+          <span class="toggle-track"></span>
+          <span class="toggle-thumb"></span>
+        </label>
+      </div>
+    </div>
+    <div class="sett-row">
+      <label>🔥 Мигание дракона</label>
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="togglePulse"/>
+          <span class="toggle-track"></span>
+          <span class="toggle-thumb"></span>
+        </label>
+      </div>
+    </div>
+    <div class="sett-row">
+      <label>⚠ Предупреждение</label>
+      <span class="sett-val" id="warnVolVal">60%</span>
+    </div>
+    <div class="sett-row">
+      <input type="range" id="sWarnVol" class="sett-slider" min="0" max="100" value="60"/>
+    </div>
+    <div class="sett-row">
+      <label>🐉 Рёв дракона</label>
+      <span class="sett-val" id="roarVolVal">80%</span>
+    </div>
+    <div class="sett-row">
+      <input type="range" id="sRoarVol" class="sett-slider" min="0" max="100" value="80"/>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   DOM
+============================================================ */
+var overlay      = document.getElementById('overlay');
+var btnActivate  = document.getElementById('btnActivate');
+var btnStart     = document.getElementById('btnStart');
+var btnSettings  = document.getElementById('btnSettings');
+var settingsPanel= document.getElementById('settingsPanel');
+var toggleSound  = document.getElementById('toggleSound');
+var sWarnVol     = document.getElementById('sWarnVol');
+var sRoarVol     = document.getElementById('sRoarVol');
+var warnVolVal   = document.getElementById('warnVolVal');
+var roarVolVal   = document.getElementById('roarVolVal');
+var togglePulse  = document.getElementById('togglePulse');
+var indicator    = document.getElementById('indicator');
+var barDim       = document.getElementById('barDim');
+var statusMsg    = document.getElementById('statusMsg');
+var dragonImg    = document.getElementById('dragonImg');
+var sliderSens   = document.getElementById('sliderSens');
+var barWrap      = document.querySelector('.bar-wrap');
+var sleepBarFill = document.getElementById('sleepBarFill');
+var sleepBarPct  = document.getElementById('sleepBarPercent');
+
+/* ============================================================
+   STATE
+============================================================ */
+var audioCtx  = null;
+var analyser  = null;
+var dataArr   = null;
+var stream    = null;
+var rafId     = null;
+var isRunning = false;
+var isAwake   = false;
+var smoothed  = 0;
+var prevZone  = 'green';
+
+var dangerSec = 0, dangerIv  = null;
+var quietSec  = 0, quietIv   = null;
+var WAKE_AFTER  = 4;
+var SLEEP_AFTER = 6;
+
+
+/* ============================================================
+   SLIDER
+============================================================ */
+function updateSlider() {
+  var p = (sliderSens.value - 1) / 9 * 100;
+  sliderSens.style.setProperty('--v', p + '%');
+}
+sliderSens.addEventListener('input', updateSlider);
+updateSlider();
+
+
+/* ============================================================
+   MICROPHONE
+============================================================ */
+async function startMic() {
+  try {
+    stream   = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.82;
+    dataArr  = new Uint8Array(analyser.frequencyBinCount);
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    return true;
+  } catch(e) {
+    alert('Нет доступа к микрофону!\nРазреши в настройках браузера.');
+    return false;
+  }
+}
+
+/* ============================================================
+   MAIN LOOP
+============================================================ */
+function loop() {
+  if (!isRunning) return;
+  analyser.getByteFrequencyData(dataArr);
+
+  var sum = 0;
+  for (var i = 0; i < dataArr.length; i++) sum += dataArr[i];
+  var raw  = sum / dataArr.length;
+  var mult = 0.5 + (sliderSens.value - 1) * (2.5 / 9);
+  var lvl  = Math.min(100, (raw / 255) * 100 * mult * 3.8);
+
+  /* Быстрая атака, медленное затухание */
+  smoothed = lvl > smoothed
+    ? smoothed * 0.5 + lvl * 0.5
+    : smoothed * 0.988 + lvl * 0.012;
+
+  var level = Math.round(smoothed);
+  updateIndicator(level);
+  handleZones(level);
+  rafId = requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   INDICATOR
+============================================================ */
+function updateIndicator(level) {
+  var w   = barWrap.offsetWidth;
+  var pos = 20 + (level / 100) * (w - 40);
+  indicator.style.left = pos + 'px';
+  indicator.textContent = level;
+
+  /* Затемнение шкалы пропорционально тишине */
+  barDim.style.opacity = Math.max(0, (50 - level) / 80).toFixed(2);
+
+  if (level < 42) {
+    indicator.style.background  = 'radial-gradient(circle at 35% 30%,#86efac,#16a34a)';
+    indicator.style.boxShadow   = '0 0 16px rgba(34,197,94,.9),0 3px 8px rgba(0,0,0,.6)';
+    indicator.style.borderColor = '#dcfce7';
+  } else if (level < 66) {
+    indicator.style.background  = 'radial-gradient(circle at 35% 30%,#fef08a,#ca8a04)';
+    indicator.style.boxShadow   = '0 0 16px rgba(234,179,8,.9),0 3px 8px rgba(0,0,0,.6)';
+    indicator.style.borderColor = '#fefce8';
+  } else {
+    indicator.style.background  = 'radial-gradient(circle at 35% 30%,#ff9090,#bb0000)';
+    indicator.style.boxShadow   = '0 0 20px rgba(255,40,40,1),0 3px 8px rgba(0,0,0,.6)';
+    indicator.style.borderColor = '#fff';
+  }
+}
+
+/* ============================================================
+   ZONE LOGIC
+============================================================ */
+function getZone(level) {
+  if (level < 42) return 'green';
+  if (level < 66) return 'yellow';
+  return 'red';
+}
+
+function handleZones(level) {
+  var zone = getZone(level);
+  if (zone === 'red' && prevZone !== 'red') playWarningBeep();
+  prevZone = zone;
+
+  if (zone === 'red') {
+    stopQuietTimer();
+    if (!dangerIv) startDangerTimer();
+    setStatus(
+      isAwake ? 'Дракон разъярён! Немедленно тише!' : 'Слишком громко! Дракон злится!',
+      'danger');
+  } else if (zone === 'yellow') {
+    stopDangerTimer();
+    stopQuietTimer();
+    setStatus(
+      isAwake ? 'Дракон настороже... Осторожнее!' : 'Немного шумновато...',
+      isAwake ? 'warn' : '');
+  } else {
+    stopDangerTimer();
+    if (isAwake) {
+      if (!quietIv) startQuietTimer();
+      setStatus('Дракон успокаивается... заснёт через ' + (SLEEP_AFTER - quietSec) + 'с', '');
+    } else {
+      stopQuietTimer();
+      setStatus('Дракон спит — всё тихо!', '');
+    }
+  }
+}
+
+/* ============================================================
+   TIMERS
+============================================================ */
+function startDangerTimer() {
+  if (dangerIv) return;
+  dangerSec = 0;
+  dangerIv  = setInterval(function() {
+    dangerSec++;
+    triggerShake();
+    updateSleepBar();
+    if (dangerSec >= WAKE_AFTER && !isAwake) wakeUp();
+  }, 1000);
+}
+function stopDangerTimer() {
+  if (!dangerIv) return;
+  clearInterval(dangerIv); dangerIv = null;
+  dangerSec = 0;
+  updateSleepBar();
+}
+function startQuietTimer() {
+  if (quietIv) return;
+  quietSec = 0;
+  quietIv  = setInterval(function() {
+    quietSec++;
+    updateSleepBar();
+    if (quietSec >= SLEEP_AFTER) { stopQuietTimer(); wakeDown(); }
+  }, 1000);
+}
+function stopQuietTimer() {
+  if (!quietIv) return;
+  clearInterval(quietIv); quietIv = null; quietSec = 0;
+  updateSleepBar();
+}
+
+/* ============================================================
+   SLEEP BAR
+============================================================ */
+function updateSleepBar() {
+  var pct, color;
+  if (!isRunning) {
+    pct = 100; color = 'var(--green)';
+  } else if (!isAwake) {
+    pct   = Math.max(0, Math.round((1 - dangerSec / WAKE_AFTER) * 100));
+    color = pct > 60 ? 'var(--green)' : pct > 25 ? 'var(--yellow)' : 'var(--red)';
+  } else {
+    pct   = Math.min(100, Math.round((quietSec / SLEEP_AFTER) * 100));
+    color = pct > 60 ? 'var(--green)' : pct > 30 ? 'var(--yellow)' : 'var(--red)';
+  }
+  sleepBarFill.style.width      = pct + '%';
+  sleepBarFill.style.background = color;
+  sleepBarFill.style.boxShadow  = '0 0 10px ' + color;
+  sleepBarPct.textContent       = pct + '%';
+  sleepBarPct.style.color       = color;
+  sleepBarFill.classList.toggle('critical', pct <= 20 && !isAwake);
+}
+
+
+/* ============================================================
+   ЗВУКИ
+============================================================ */
+function playWarningBeep() {
+  if (!toggleSound.checked || !audioCtx) return;
+  var now  = audioCtx.currentTime;
+  var osc  = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(330, now);
+  osc.frequency.linearRampToValueAtTime(660, now+.12);
+  osc.frequency.linearRampToValueAtTime(330, now+.25);
+  osc.frequency.linearRampToValueAtTime(660, now+.37);
+  var vol = (sWarnVol ? sWarnVol.value / 100 : 0.6) * 0.55;
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.linearRampToValueAtTime(0, now+.42);
+  osc.start(now); osc.stop(now+.42);
+}
+
+/* Страшный рёв дракона — низкий рокот + резкий вой + удар */
+function playDragonRoar() {
+  if (!toggleSound.checked || !audioCtx) return;
+  var now = audioCtx.currentTime;
+  var master = audioCtx.createGain();
+  master.gain.setValueAtTime(0, now);
+  var roarVol = sRoarVol ? sRoarVol.value / 100 : 0.8;
+  master.gain.linearRampToValueAtTime(roarVol, now + 0.05);
+  master.gain.setValueAtTime(roarVol, now + 1.2);
+  master.gain.linearRampToValueAtTime(0, now + 2.8);
+  master.connect(audioCtx.destination);
+
+  /* 1. Низкий рокот — как землетрясение */
+  var rumble = audioCtx.createOscillator();
+  var rumbleGain = audioCtx.createGain();
+  rumble.type = 'sawtooth';
+  rumble.frequency.setValueAtTime(55, now);
+  rumble.frequency.linearRampToValueAtTime(35, now + 1.5);
+  rumble.frequency.linearRampToValueAtTime(25, now + 2.8);
+  rumbleGain.gain.setValueAtTime(0.9, now);
+  rumbleGain.gain.linearRampToValueAtTime(0.5, now + 2.8);
+  rumble.connect(rumbleGain); rumbleGain.connect(master);
+  rumble.start(now); rumble.stop(now + 2.8);
+
+  /* 2. Средний рёв — основной голос */
+  var roar = audioCtx.createOscillator();
+  var roarGain = audioCtx.createGain();
+  roar.type = 'sawtooth';
+  roar.frequency.setValueAtTime(120, now);
+  roar.frequency.linearRampToValueAtTime(200, now + 0.3);
+  roar.frequency.linearRampToValueAtTime(80,  now + 1.0);
+  roar.frequency.linearRampToValueAtTime(60,  now + 2.0);
+  roarGain.gain.setValueAtTime(0.7, now);
+  roarGain.gain.setValueAtTime(0.7, now + 0.8);
+  roarGain.gain.linearRampToValueAtTime(0, now + 2.8);
+  roar.connect(roarGain); roarGain.connect(master);
+  roar.start(now); roar.stop(now + 2.8);
+
+  /* 3. Высокий вой — как дикий зверь */
+  var shriek = audioCtx.createOscillator();
+  var shriekGain = audioCtx.createGain();
+  shriek.type = 'sawtooth';
+  shriek.frequency.setValueAtTime(400, now + 0.1);
+  shriek.frequency.linearRampToValueAtTime(800, now + 0.4);
+  shriek.frequency.linearRampToValueAtTime(300, now + 1.2);
+  shriekGain.gain.setValueAtTime(0, now);
+  shriekGain.gain.linearRampToValueAtTime(0.45, now + 0.1);
+  shriekGain.gain.linearRampToValueAtTime(0.6,  now + 0.4);
+  shriekGain.gain.linearRampToValueAtTime(0, now + 1.4);
+  shriek.connect(shriekGain); shriekGain.connect(master);
+  shriek.start(now); shriek.stop(now + 1.5);
+
+  /* 4. Шумовой удар в начале */
+  var bufLen = audioCtx.sampleRate * 0.3;
+  var buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+  var data = buf.getChannelData(0);
+  for (var i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1);
+  var noise = audioCtx.createBufferSource();
+  var noiseFilter = audioCtx.createBiquadFilter();
+  var noiseGain = audioCtx.createGain();
+  noiseFilter.type = 'lowpass';
+  noiseFilter.frequency.value = 400;
+  noise.buffer = buf;
+  noiseGain.gain.setValueAtTime(0.8, now);
+  noiseGain.gain.linearRampToValueAtTime(0, now + 0.3);
+  noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(master);
+  noise.start(now); noise.stop(now + 0.3);
+
+  /* 5. Тремоло — дрожание рёва */
+  var lfo = audioCtx.createOscillator();
+  var lfoGain = audioCtx.createGain();
+  lfo.frequency.value = 8;
+  lfoGain.gain.value = 0.3;
+  lfo.connect(lfoGain); lfoGain.connect(roarGain.gain);
+  lfo.start(now); lfo.stop(now + 2.8);
+}
+
+/* ============================================================
+   WAKE UP / SLEEP
+============================================================ */
+function wakeUp() {
+  if (isAwake) return;
+  isAwake = true;
+  dragonImg.classList.remove('sleeping');
+  dragonImg.classList.add('awake');
+  if (!togglePulse.checked) dragonImg.style.animation = 'none';
+  dragonImg.src = 'angry.png';
+  document.body.classList.add('danger');
+  updateSleepBar();
+
+  playDragonRoar();
+}
+
+function wakeDown() {
+  if (!isAwake) return;
+  isAwake = false;
+  dragonImg.classList.remove('awake','shaking');
+  dragonImg.style.animation = '';
+  dragonImg.classList.add('sleeping');
+  dragonImg.src = 'default.png';
+  document.body.classList.remove('danger');
+  setStatus('Дракон снова заснул...', '');
+  updateSleepBar();
+}
+
+/* ============================================================
+   SHAKE
+============================================================ */
+function triggerShake() {
+  dragonImg.classList.remove('shaking');
+  void dragonImg.offsetWidth;
+  dragonImg.classList.add('shaking');
+  dragonImg.addEventListener('animationend', function() {
+    dragonImg.classList.remove('shaking');
+  }, { once: true });
+}
+
+/* ============================================================
+   STATUS
+============================================================ */
+function setStatus(text, mode) {
+  statusMsg.textContent = text;
+  statusMsg.className = '';
+  if (mode) statusMsg.classList.add(mode);
+}
+
+/* ============================================================
+   START / STOP
+============================================================ */
+btnStart.addEventListener('click', async function() {
+  if (!isRunning) {
+    var ok = await startMic();
+    if (!ok) return;
+    isRunning = true;
+    btnStart.textContent = 'Стоп';
+    btnStart.classList.add('active');
+    setStatus('Слушаю класс...', '');
+    rafId = requestAnimationFrame(loop);
+  } else {
+    isRunning = false;
+    btnStart.textContent = 'Старт';
+    btnStart.classList.remove('active');
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (stream) { stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    stopDangerTimer(); stopQuietTimer();
+    wakeDown();
+    smoothed = 0;
+    indicator.style.left = '20px'; indicator.textContent = '0';
+    barDim.style.opacity = '0';
+    setStatus('Нажми «Старт» чтобы начать!', '');
+  }
+});
+
+/* ============================================================
+   SETTINGS PANEL
+============================================================ */
+btnSettings.addEventListener('click', function(e) {
+  e.stopPropagation();
+  settingsPanel.classList.toggle('open');
+});
+document.addEventListener('click', function(e) {
+  if (!settingsPanel.contains(e.target) && e.target !== btnSettings) {
+    settingsPanel.classList.remove('open');
+  }
+});
+sWarnVol.addEventListener('input', function() {
+  sWarnVol.style.setProperty('--sw', sWarnVol.value + '%');
+  warnVolVal.textContent = sWarnVol.value + '%';
+});
+sRoarVol.addEventListener('input', function() {
+  sRoarVol.style.setProperty('--sr', sRoarVol.value + '%');
+  roarVolVal.textContent = sRoarVol.value + '%';
+});
+togglePulse.addEventListener('change', function() {
+  if (isAwake) {
+    dragonImg.style.animation = togglePulse.checked ? '' : 'none';
+  }
+});
+/* init slider fills */
+sWarnVol.style.setProperty('--sw', sWarnVol.value + '%');
+sRoarVol.style.setProperty('--sr', sRoarVol.value + '%');
+
+/* ============================================================
+   OVERLAY
+============================================================ */
+btnActivate.addEventListener('click', function() {
+  overlay.classList.add('gone');
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+indicator.style.left = '20px';
+updateSleepBar();
+setStatus('Нажми «Включить» для начала!', '');
+</script>
+</body>
+</html>
